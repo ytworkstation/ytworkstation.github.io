@@ -71,13 +71,19 @@ function fail(){
   document.getElementById('m').innerHTML='連不上網路，請確認手機有網路後再試<br><button onclick="location.reload()">重新整理</button>';
 }
 
+// 一定要等這頁讀完才換畫面：讀到一半就換，畫面會疊在外殼裡面（變窄、上面殘留「載入中」）
+function later(fn){
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(fn,0); });
+  else setTimeout(fn,0);
+}
+
 var cached=null; try{ cached=localStorage.getItem(KEY); }catch(e){}
 if(cached){
   // 先用手機上存的畫面立刻打開，背景再抓新版（下次打開或按「更新」就會是新版）
   fresh().catch(function(){});
-  boot(cached);
+  later(function(){ boot(cached); });
 }else{
-  fresh().then(boot,fail);
+  fresh().then(function(t){ later(function(){ boot(t); }); },fail);
 }
 })();
 </script>
