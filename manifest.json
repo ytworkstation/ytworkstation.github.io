@@ -1,0 +1,17 @@
+{
+  "name": "元統工作站",
+  "short_name": "元統工作站",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
