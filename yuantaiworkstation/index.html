@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="元太工作站">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>元太工作站</title>
+<style>body{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;color:#555;background:#f5f6f8}#m{text-align:center;padding:24px}button{margin-top:14px;padding:10px 22px;font-size:16px;border:0;border-radius:8px;background:#c8102e;color:#fff}</style>
+</head>
+<body>
+<div id="m">元太工作站載入中…</div>
+<script>
+/* 元太工作站外殼：畫面與資料都放在 Google（Apps Script），這頁只負責在公司自己的網址打開它。
+   放在自己網址的好處：iPhone 不會清掉登入狀態與還沒上傳的紀錄。 */
+(function(){
+var API='https://script.google.com/macros/s/AKfycbwzykOk5_yjewL7dVDM2Oi8NfHGeScXKuxebBJEio7bPqL-yw6KDI4qIk2NBBgtKwqt/exec';
+var KEY='ytai_shell_html'; // 手機暫存的名字跟元統工作站分開，互不影響
+
+// 取代 google.script.run：改用網路呼叫同一個後台
+function shim(API){
+  window.__SHELL=true;
+  function mk(ok,fail){
+    return new Proxy({},{get:function(_,k){
+      if(k==='withSuccessHandler') return function(f){ return mk(f,fail); };
+      if(k==='withFailureHandler') return function(f){ return mk(ok,f); };
+      if(k==='withUserObject') return function(){ return mk(ok,fail); };
+      return function(){
+        var args=Array.prototype.slice.call(arguments);
+        fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:args}),redirect:'follow'})
+          .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+          .then(function(o){
+            if(o&&o.ok){ setTimeout(function(){ ok&&ok(o.r); },0); return; }
+            var e=new Error((o&&o.e)||'伺服器錯誤'); e.__srv=1; throw e;
+          })
+          .catch(function(e){ var x=e&&e.__srv?e:new Error('網路連線失敗，請稍後再試'); setTimeout(function(){ fail&&fail(x); },0); });
+      };
+    }});
+  }
+  window.google={script:{run:mk(null,null)}};
+}
+
+function boot(h){
+  var inj='<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'+
+    '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
+    '<meta name="apple-mobile-web-app-title" content="元太工作站"><meta name="theme-color" content="#ffffff">'+
+    '<link rel="apple-touch-icon" href="icon.png">'+
+    '<link rel="icon" href="icon.png">'+
+    '<link rel="manifest" href="manifest.json"><title>元太工作站</title>'+
+    '<script>('+shim.toString()+')('+JSON.stringify(API)+');<\/script>';
+  h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,function(m){ return m+inj; }):inj+h;
+  document.open(); document.write(h); document.close();
+}
+
+function fresh(){
+  return fetch(API+'?raw=1',{cache:'no-store',redirect:'follow'}).then(function(r){
+    if(!r.ok) throw new Error('http'); return r.text();
+  }).then(function(t){
+    if(t.indexOf('元太工作站')<0||t.indexOf('<script')<0) throw new Error('bad');
+    try{ localStorage.setItem(KEY,t); }catch(e){}
+    return t;
+  });
+}
+
+function fail(){
+  document.getElementById('m').innerHTML='連不上網路，請確認手機有網路後再試<br><button onclick="location.reload()">重新整理</button>';
+}
+
+// 一定要等這頁讀完才換畫面：讀到一半就換，畫面會疊在外殼裡面（變窄、上面殘留「載入中」）
+function later(fn){
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(fn,0); });
+  else setTimeout(fn,0);
+}
+
+var cached=null; try{ cached=localStorage.getItem(KEY); }catch(e){}
+if(cached){
+  // 先用手機上存的畫面立刻打開，背景再抓新版（下次打開或按「更新」就會是新版）
+  fresh().catch(function(){});
+  later(function(){ boot(cached); });
+}else{
+  fresh().then(function(t){ later(function(){ boot(t); }); },fail);
+}
+})();
+</script>
+</body>
+</html>
