@@ -141,6 +141,17 @@
   @keyframes coinIn{0%{top:-30px;opacity:0;transform:rotateY(0)}25%{opacity:1}100%{top:30px;opacity:0;transform:rotateY(540deg)}}
   @keyframes coinOut{0%{top:30px;opacity:0}25%{opacity:1}100%{top:-40px;opacity:0;transform:translateX(18px) rotateY(540deg)}}
   @keyframes wig{0%,100%{transform:rotate(0)}30%{transform:rotate(-8deg) scale(1.06)}70%{transform:rotate(6deg)}}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:6px 0 10px}
+  .cal .wd{text-align:center;font-size:12px;color:#888;padding:2px 0}
+  .cal .c{min-height:50px;border-radius:8px;background:#f6f8fa;padding:3px 2px;text-align:center;cursor:pointer;border:2px solid transparent;overflow:hidden}
+  .cal .c.e{background:none;cursor:default}
+  .cal .c .n{font-size:14px;font-weight:bold;color:#34495e}
+  .cal .c.sun .n{color:#c0392b}
+  .cal .c.td .n{background:#f7c948;border-radius:10px;padding:0 6px}
+  .cal .c.on{border-color:#34495e;background:#eaf0f6}
+  .cal .c .a{font-size:10px;line-height:1.3;white-space:nowrap}
+  .calHd{display:flex;justify-content:space-between;align-items:center;margin-top:2px}
+  .calHd .lk{background:none;border:1px solid #34495e;color:#34495e;border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer}
   .hide{display:none}
 </style>
 </head>
@@ -207,6 +218,8 @@
       <div><label>類型</label><select id="txFilter"><option value="">全部</option><option>收入</option><option>支出</option></select></div>
     </div>
     <div class="kpis" id="txSum"></div>
+    <div class="row"><div class="seg" id="txView"><button data-v="list" class="on">列表</button><button data-v="cal">月曆</button></div></div>
+    <div id="txCal" class="hide"></div>
     <table id="txList"></table>
   </div>
 </section>
@@ -585,7 +598,36 @@ $('txSave').onclick = function(){
     save('addFixed', fp, '');
   }
 };
-$('txMonth').onchange = renderTx; $('txFilter').onchange = renderTx;
+$('txMonth').onchange = function(){ calDay = ''; renderTx(); }; $('txFilter').onchange = renderTx;
+/* 月曆: 點某一天只看那天的帳 */
+var txView = lsGet('txView') === 'cal' ? 'cal' : 'list', calDay = '';
+segInit('txView', function(v){ txView = v; lsSet('txView', v); renderTx(); });
+setSeg('txView', txView);
+function pickDay(d){ calDay = d; renderTx(); }
+function addOnDay(d){ $('txDate').value = d; window.scrollTo({ top:0, behavior:'smooth' }); }
+function shortAmt(n){ n = Math.round(N(n)); return n >= 10000 ? (Math.round(n/1000)/10) + '萬' : n.toLocaleString('en-US'); }
+function renderCal(m, list){
+  var y = Number(m.slice(0,4)), mo = Number(m.slice(5,7));
+  var first = new Date(y, mo-1, 1).getDay(), days = new Date(y, mo, 0).getDate(), td = today();
+  if (!calDay || calDay.slice(0,7) !== m) calDay = td.slice(0,7) === m ? td : m + '-01';
+  var sum = {};
+  list.forEach(function(t){
+    var k = t.日期; sum[k] = sum[k] || { i:0, e:0 };
+    if (t.類型 === '收入') sum[k].i += N(t.金額); else sum[k].e += N(t.金額);
+  });
+  var h = '<div class="cal">' + ['日','一','二','三','四','五','六'].map(function(w){ return '<div class="wd">'+w+'</div>'; }).join('');
+  for (var i = 0; i < first; i++) h += '<div class="c e"></div>';
+  for (var d = 1; d <= days; d++) {
+    var k = m + '-' + pad(d), s = sum[k], wd = (first + d - 1) % 7;
+    h += '<div class="c'+(wd===0?' sun':'')+(k===td?' td':'')+(k===calDay?' on':'')+'" onclick="pickDay(&#39;'+k+'&#39;)">'+
+      '<div><span class="n">'+d+'</span></div>'+
+      (s && s.i ? '<div class="a in">+'+shortAmt(s.i)+'</div>' : '')+
+      (s && s.e ? '<div class="a out">-'+shortAmt(s.e)+'</div>' : '')+'</div>';
+  }
+  h += '</div><div class="calHd"><b>'+Number(calDay.slice(5,7))+'/'+Number(calDay.slice(8))+' 的紀錄</b>'+
+    '<button class="lk" onclick="addOnDay(&#39;'+calDay+'&#39;)">在這天記一筆</button></div>';
+  $('txCal').innerHTML = h;
+}
 function voidTx(id){
   if (DB.st.some(function(s){ return s.帳目ID===id && s.狀態!=='作廢'; })) return alert('這筆是應收收款產生的, 請到「應收」頁取消收款');
   if (!confirm('確定作廢這筆?')) return;
@@ -601,6 +643,8 @@ function renderTx(){
   var inc = ok.filter(function(t){ return t.類型==='收入'; }).reduce(function(s,t){ return s+N(t.金額); },0);
   var exp = ok.filter(function(t){ return t.類型==='支出'; }).reduce(function(s,t){ return s+N(t.金額); },0);
   $('txSum').innerHTML = kpi('收入',money(inc),'in')+kpi('支出',money(exp),'out')+kpi('結餘',money(inc-exp));
+  $('txCal').classList.toggle('hide', txView !== 'cal');
+  if (txView === 'cal') { renderCal(m, list); list = list.filter(function(t){ return t.日期 === calDay; }); }
   var WD = ['日','一','二','三','四','五','六'], html = '', curD = '';
   html += list.map(function(t){
     var head = '';
@@ -623,7 +667,7 @@ function renderTx(){
       '<td>'+(fixed?'<span class="rep" title="每月固定">'+IC.rep+'</span>':'')+esc(t.大類)+(t.小類?' / '+esc(t.小類):'')+' <span class="muted">'+esc(t.帳戶)+'</span><br><span class="muted">'+esc(note)+(note?' · ':'')+esc(t.記帳人)+'</span></td>'+
       '<td class="num '+(isIn?'in':'out')+'">'+(isIn?'+':'-')+money(t.金額)+'</td>'+
       '<td class="act">'+act+'</td></tr>';
-  }).join('') || '<tr><td colspan="3"><div class="empty">'+MI.pig+'這個月還沒有記帳, 小豬餓餓的</div></td></tr>';
+  }).join('') || '<tr><td colspan="3"><div class="empty">'+MI.pig+(txView === 'cal' ? '這天沒有記帳' : '這個月還沒有記帳, 小豬餓餓的')+'</div></td></tr>';
   $('txList').innerHTML = html;
 }
 
