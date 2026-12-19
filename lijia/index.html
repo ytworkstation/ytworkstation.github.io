@@ -218,7 +218,7 @@
       <div><label>類型</label><select id="txFilter"><option value="">全部</option><option>收入</option><option>支出</option></select></div>
     </div>
     <div class="kpis" id="txSum"></div>
-    <div class="row"><div class="seg" id="txView"><button data-v="list" class="on">列表</button><button data-v="cal">月曆</button></div></div>
+    <div class="row"><div class="seg" id="txView"><button data-v="list">列表</button><button data-v="cal" class="on">月曆</button></div></div>
     <div id="txCal" class="hide"></div>
     <table id="txList"></table>
   </div>
@@ -600,7 +600,7 @@ $('txSave').onclick = function(){
 };
 $('txMonth').onchange = function(){ calDay = ''; renderTx(); }; $('txFilter').onchange = renderTx;
 /* 月曆: 點某一天只看那天的帳 */
-var txView = lsGet('txView') === 'cal' ? 'cal' : 'list', calDay = '';
+var txView = lsGet('txView') === 'list' ? 'list' : 'cal', calDay = '';
 segInit('txView', function(v){ txView = v; lsSet('txView', v); renderTx(); });
 setSeg('txView', txView);
 function pickDay(d){ calDay = d; renderTx(); }
