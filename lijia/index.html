@@ -158,6 +158,12 @@
   .cal .c .a{font-size:10px;line-height:1.3;white-space:nowrap}
   .calHd{display:flex;justify-content:space-between;align-items:center;margin-top:2px}
   .calHd .lk{background:none;border:1px solid #34495e;color:#34495e;border-radius:6px;padding:4px 10px;font-size:13px;cursor:pointer}
+  .sug{position:absolute;right:0;top:100%;margin-top:2px;width:min(300px,88vw);background:#fff;border:1px solid #cfd8e0;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:30;overflow:hidden}
+  .sug div{padding:10px 12px;border-bottom:1px solid #eef1f4;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  .sug div:last-child{border-bottom:none}
+  .sug div:active{background:#eaf0f6}
+  .sug b{font-weight:normal;color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sug span{color:#888;font-size:12px;white-space:nowrap}
   .hide{display:none}
 </style>
 </head>
@@ -213,7 +219,7 @@
     </div>
     <div class="row">
       <div><label>帳戶</label><select id="txAcc"></select></div>
-      <div><label>備註</label><input id="txNote"></div>
+      <div style="position:relative"><label>備註</label><input id="txNote" autocomplete="off"><div id="noteSug" class="sug hide"></div></div>
     </div>
     <div class="row" id="txRepeatRow"><label class="chk"><input type="checkbox" id="txRepeat"><span>每月固定 <span class="muted">(之後每月這一天自動記)</span></span></label></div>
     <button class="btn" id="txSave">新增</button> <button class="btn gray hide" id="txCancel">取消修改</button>
@@ -570,6 +576,42 @@ function editTx(id){
   $('txSave').textContent = '儲存修改'; $('txCancel').classList.remove('hide'); $('txRepeatRow').classList.add('hide');
   window.scrollTo(0, 0);
 }
+/* 備註: 打字後依歷史紀錄推薦, 點選會順便帶入當時的分類和帳戶 */
+var sugList = [];
+function noteHist(q){
+  q = q.trim().toLowerCase(); if (!q) return [];
+  var seen = {}, out = [];
+  DB.tx.slice().sort(function(a,b){ return (b.日期+b.建立時間).localeCompare(a.日期+a.建立時間); }).forEach(function(t){
+    if (t.狀態 === '作廢' || t.類型 !== txType) return;
+    var n = String(t.備註 || '').replace(/^\[固定\]\s*/, '').trim(); if (!n) return;
+    var k = n.toLowerCase(); if (k.indexOf(q) < 0 || k === q) return;
+    if (!seen[k]) { seen[k] = { note:n, t:t, c:0, pre:k.indexOf(q) === 0 }; out.push(seen[k]); }
+    seen[k].c++;
+  });
+  return out.sort(function(a,b){ return (b.pre - a.pre) || (b.c - a.c); }).slice(0, 6);
+}
+function showSug(){
+  sugList = noteHist($('txNote').value);
+  $('noteSug').innerHTML = sugList.map(function(x, i){
+    return '<div data-i="'+i+'"><b>'+esc(x.note)+'</b><span>'+esc(x.t.大類)+(x.t.小類?' / '+esc(x.t.小類):'')+'</span></div>';
+  }).join('');
+  $('noteSug').classList.toggle('hide', !sugList.length);
+}
+function pickSug(i){
+  var x = sugList[i]; if (!x) return;
+  $('txNote').value = x.note;
+  ensureOpt($('txMajor'), x.t.大類); $('txMajor').value = x.t.大類; fillMinor();
+  ensureOpt($('txMinor'), x.t.小類); $('txMinor').value = x.t.小類 || '';
+  ensureOpt($('txAcc'), x.t.帳戶); $('txAcc').value = x.t.帳戶;
+  $('noteSug').classList.add('hide');
+}
+$('txNote').addEventListener('input', showSug);
+$('txNote').addEventListener('focus', showSug);
+$('txNote').addEventListener('blur', function(){ setTimeout(function(){ $('noteSug').classList.add('hide'); }, 150); });
+$('noteSug').addEventListener('pointerdown', function(e){
+  var d = e.target.closest('[data-i]'); if (!d) return;
+  e.preventDefault(); pickSug(Number(d.dataset.i));
+});
 function cancelEditTx(){
   editTxId = ''; $('txSave').textContent = '新增'; $('txCancel').classList.add('hide'); $('txRepeatRow').classList.remove('hide');
   $('txAmt').value = ''; $('txNote').value = ''; $('txDate').value = today();
