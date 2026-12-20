@@ -164,6 +164,9 @@
   .sug div:active{background:#eaf0f6}
   .sug b{font-weight:normal;color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sug span{color:#888;font-size:12px;white-space:nowrap}
+  .qbox{position:relative;margin-top:8px}
+  .qbox input{padding-left:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") no-repeat 10px center;background-size:18px 18px}
+  .qbox button{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:#e3e8ee;color:#555;border-radius:50%;width:26px;height:26px;font-size:13px;cursor:pointer}
   .hide{display:none}
 </style>
 </head>
@@ -229,8 +232,10 @@
       <div><label>月份</label><input type="month" id="txMonth"></div>
       <div><label>類型</label><select id="txFilter"><option value="">全部</option><option>收入</option><option>支出</option></select></div>
     </div>
+    <div class="qbox"><input id="txQ" placeholder="搜尋備註、分類、金額 (例: iqos、充電、130)" autocomplete="off"><button id="txQx" class="hide" type="button">✕</button></div>
+    <div id="txQInfo" class="muted hide" style="margin:4px 2px 0"></div>
     <div class="kpis" id="txSum"></div>
-    <div class="row"><div class="seg" id="txView"><button data-v="list">列表</button><button data-v="cal" class="on">月曆</button></div></div>
+    <div class="row" id="txViewRow"><div class="seg" id="txView"><button data-v="list">列表</button><button data-v="cal" class="on">月曆</button></div></div>
     <div id="txCal" class="hide"></div>
     <table id="txList"></table>
   </div>
@@ -646,7 +651,14 @@ $('txSave').onclick = function(){
     save('addFixed', fp, '');
   }
 };
-$('txMonth').onchange = function(){ calDay = ''; renderTx(); }; $('txFilter').onchange = renderTx;
+$('txMonth').onchange = function(){ calDay = ''; renderTx(); };
+var qTimer;
+$('txQ').addEventListener('input', function(){ clearTimeout(qTimer); qTimer = setTimeout(renderTx, 150); });
+$('txQx').onclick = function(){ $('txQ').value = ''; renderTx(); };
+function txMatch(t, terms){
+  var hay = [t.備註, t.大類, t.小類, t.帳戶, t.記帳人, t.日期, String(N(t.金額)), t.類型].join(' ').toLowerCase();
+  return terms.every(function(w){ return hay.indexOf(w) >= 0; });
+} $('txFilter').onchange = renderTx;
 /* 月曆: 點某一天只看那天的帳 */
 var txView = lsGet('txView') === 'list' ? 'list' : 'cal', calDay = '';
 segInit('txView', function(v){ txView = v; lsSet('txView', v); renderTx(); });
@@ -685,14 +697,18 @@ function voidTx(id){
 
 function renderTx(){
   var m = $('txMonth').value, f = $('txFilter').value;
-  var list = DB.tx.filter(function(t){ return t.狀態!=='作廢' && String(t.日期).indexOf(m)===0 && (!f || t.類型===f); })
+  var q = $('txQ').value.trim().toLowerCase(), terms = q ? q.split(/\s+/) : [];
+  $('txQx').classList.toggle('hide', !q); $('txViewRow').classList.toggle('hide', !!q);
+  var list = DB.tx.filter(function(t){ return t.狀態!=='作廢' && (q ? txMatch(t, terms) : String(t.日期).indexOf(m)===0) && (!f || t.類型===f); })
     .sort(function(a,b){ return (b.日期+b.建立時間).localeCompare(a.日期+a.建立時間); });
   var ok = list.filter(function(t){ return t.狀態!=='作廢'; });
   var inc = ok.filter(function(t){ return t.類型==='收入'; }).reduce(function(s,t){ return s+N(t.金額); },0);
   var exp = ok.filter(function(t){ return t.類型==='支出'; }).reduce(function(s,t){ return s+N(t.金額); },0);
   $('txSum').innerHTML = kpi('收入',money(inc),'in')+kpi('支出',money(exp),'out')+kpi('結餘',money(inc-exp));
-  $('txCal').classList.toggle('hide', txView !== 'cal');
-  if (txView === 'cal') { renderCal(m, list); list = list.filter(function(t){ return t.日期 === calDay; }); }
+  $('txQInfo').classList.toggle('hide', !q);
+  if (q) $('txQInfo').textContent = '搜尋所有月份, 找到 ' + list.length + ' 筆';
+  $('txCal').classList.toggle('hide', txView !== 'cal' || !!q);
+  if (txView === 'cal' && !q) { renderCal(m, list); list = list.filter(function(t){ return t.日期 === calDay; }); }
   var WD = ['日','一','二','三','四','五','六'], html = '', curD = '';
   html += list.map(function(t){
     var head = '';
@@ -702,7 +718,7 @@ function renderTx(){
       var di = day.filter(function(x){ return x.類型==='收入'; }).reduce(function(s,x){ return s+N(x.金額); },0);
       var de = day.filter(function(x){ return x.類型==='支出'; }).reduce(function(s,x){ return s+N(x.金額); },0);
       var dt = new Date(String(curD).replace(/-/g,'/'));
-      head = '<tr class="dayh"><td colspan="3"><span class="dd">'+esc(String(curD).slice(5))+' (週'+(isNaN(dt)?'':WD[dt.getDay()])+')</span>'+
+      head = '<tr class="dayh"><td colspan="3"><span class="dd">'+esc(q ? String(curD) : String(curD).slice(5))+' (週'+(isNaN(dt)?'':WD[dt.getDay()])+')</span>'+
         '<span class="sub">'+(di?'<b class="in">收 +'+money(di)+'</b>':'')+(de?'<b class="out">支 -'+money(de)+'</b>':'')+'</span></td></tr>';
     }
     var v = t.狀態==='作廢', isIn = t.類型==='收入';
@@ -715,7 +731,7 @@ function renderTx(){
       '<td>'+(fixed?'<span class="rep" title="每月固定">'+IC.rep+'</span>':'')+esc(t.大類)+(t.小類?' / '+esc(t.小類):'')+' <span class="muted">'+esc(t.帳戶)+'</span><br><span class="muted">'+esc(note)+(note?' · ':'')+esc(t.記帳人)+'</span></td>'+
       '<td class="num '+(isIn?'in':'out')+'">'+(isIn?'+':'-')+money(t.金額)+'</td>'+
       '<td class="act">'+act+'</td></tr>';
-  }).join('') || '<tr><td colspan="3"><div class="empty">'+MI.pig+(txView === 'cal' ? '這天沒有記帳' : '這個月還沒有記帳, 小豬餓餓的')+'</div></td></tr>';
+  }).join('') || '<tr><td colspan="3"><div class="empty">'+MI.pig+(q ? '找不到符合的紀錄' : txView === 'cal' ? '這天沒有記帳' : '這個月還沒有記帳, 小豬餓餓的')+'</div></td></tr>';
   $('txList').innerHTML = html;
 }
 
