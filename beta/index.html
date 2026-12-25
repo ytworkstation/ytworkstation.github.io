@@ -31,13 +31,18 @@ function shim(API){
       if(k==='withUserObject') return function(){ return mk(ok,fail); };
       return function(){
         var args=Array.prototype.slice.call(arguments);
-        fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:args}),redirect:'follow'})
+        // 最多等 45 秒(照片越大等越久,每 100KB 多 10 秒):網路卡住時要放手,不然後面排隊的紀錄會一直卡在手機裡
+        var body=JSON.stringify({fn:k,args:args}), slow=false, ac=window.AbortController?new AbortController():null, tm=setTimeout(function(){ slow=true; if(ac) ac.abort(); },45000+body.length/10);
+        fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,redirect:'follow',signal:ac?ac.signal:undefined})
           .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
           .then(function(o){
+            clearTimeout(tm);
             if(o&&o.ok){ setTimeout(function(){ ok&&ok(o.r); },0); return; }
             var e=new Error((o&&o.e)||'伺服器錯誤'); e.__srv=1; throw e;
           })
-          .catch(function(e){ var x=e&&e.__srv?e:new Error('網路連線失敗，請稍後再試'); setTimeout(function(){ fail&&fail(x); },0); });
+          .catch(function(e){ clearTimeout(tm);
+            // 請假、簽核這類動作逾時:可能其實已經送到,先確認再重送,避免重複
+            var x=e&&e.__srv?e:new Error(slow&&k==='act'?'網路太慢，沒有收到回覆。請重新整理，確認有沒有送出再重送':'網路連線失敗，請稍後再試'); setTimeout(function(){ fail&&fail(x); },0); });
       };
     }});
   }
