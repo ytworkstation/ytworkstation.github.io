@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffffff">
 <link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">
 <link rel="icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">
-<link rel="manifest" href="../manifest.json">
+<link rel="manifest" href="manifest.json">
 <title>元統工作站</title>
 <style>body{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;color:#555;background:#f5f6f8}#m{text-align:center;padding:24px}button{margin-top:14px;padding:10px 22px;font-size:16px;border:0;border-radius:8px;background:#c8102e;color:#fff}</style>
 </head>
@@ -50,7 +50,7 @@ function boot(h){
     '<meta name="apple-mobile-web-app-title" content="元統工作站"><meta name="theme-color" content="#ffffff">'+
     '<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">'+
     '<link rel="icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">'+
-    '<link rel="manifest" href="../manifest.json"><title>元統工作站</title>'+
+    '<link rel="manifest" href="manifest.json"><title>元統工作站</title>'+
     '<script>('+shim.toString()+')('+JSON.stringify(API)+');<\/script>';
   h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,function(m){ return m+inj; }):inj+h;
   document.open(); document.write(h); document.close();
