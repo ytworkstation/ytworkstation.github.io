@@ -702,8 +702,10 @@ function voidTx(id){
 }
 
 /* 列表: 只看近 30 天, 每天可以單獨收折 */
-var FOLD = {};
-function toggleDay(d){ FOLD[d] = !FOLD[d]; renderTx(); }
+var FOLD = {}, FOLDQ = {};
+/* 近 30 天列表: 今天預設展開, 其他天預設收折; 搜尋結果預設全部展開 */
+function isFold(d){ var q = $('txQ').value.trim(); if (q) return !!FOLDQ[d]; return d in FOLD ? FOLD[d] : d !== today(); }
+function toggleDay(d){ var f = !isFold(d); if ($('txQ').value.trim()) FOLDQ[d] = f; else FOLD[d] = f; renderTx(); }
 function daysAgo(n){ var d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
 function renderTx(){
   var m = $('txMonth').value, f = $('txFilter').value;
@@ -730,10 +732,10 @@ function renderTx(){
       var di = day.filter(function(x){ return x.類型==='收入'; }).reduce(function(s,x){ return s+N(x.金額); },0);
       var de = day.filter(function(x){ return x.類型==='支出'; }).reduce(function(s,x){ return s+N(x.金額); },0);
       var dt = new Date(String(curD).replace(/-/g,'/'));
-      head = '<tr class="dayh'+(canFold && FOLD[curD]?' fold':'')+'"'+(canFold?' onclick="toggleDay(&#39;'+curD+'&#39;)"':'')+'><td colspan="3"><span class="dd">'+(canFold?'<span class="chev">▾</span>':'')+esc(q ? String(curD) : String(curD).slice(5))+' (週'+(isNaN(dt)?'':WD[dt.getDay()])+')'+(canFold?'<span class="cnt">'+day.length+' 筆</span>':'')+'</span>'+
+      head = '<tr class="dayh'+(canFold && isFold(curD)?' fold':'')+'"'+(canFold?' onclick="toggleDay(&#39;'+curD+'&#39;)"':'')+'><td colspan="3"><span class="dd">'+(canFold?'<span class="chev">▾</span>':'')+esc(q ? String(curD) : String(curD).slice(5))+' (週'+(isNaN(dt)?'':WD[dt.getDay()])+')'+(canFold?'<span class="cnt">'+day.length+' 筆</span>':'')+'</span>'+
         '<span class="sub">'+(di?'<b class="in">收 +'+money(di)+'</b>':'')+(de?'<b class="out">支 -'+money(de)+'</b>':'')+'</span></td></tr>';
     }
-    if (canFold && FOLD[curD]) return head;
+    if (canFold && isFold(curD)) return head;
     var v = t.狀態==='作廢', isIn = t.類型==='收入';
     var linked = DB.st.some(function(s){ return s.帳目ID===t.ID && s.狀態!=='作廢'; });
     var act = v ? '' : linked ? '<span class="muted">應收</span>' :
