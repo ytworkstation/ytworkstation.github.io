@@ -93,7 +93,10 @@
   .rank .it{display:flex;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px dashed #e3e8ee;font-size:14px}
   .rank .it:last-child{border-bottom:none}
   .rank .it .l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rank .it .r{white-space:nowrap}
+  .rank .it .r{white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .rank .it{cursor:pointer}
+  .rank .it:active{background:#eaf0f6}
+  .rank .it .pen svg{width:14px;height:14px;opacity:.45;display:block}
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#333;color:#fff;padding:10px 18px;border-radius:20px;display:none;z-index:20}
   #modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:8}
   #modal .box{background:#fff;border-radius:10px;padding:16px;width:90%;max-width:360px}
@@ -630,7 +633,18 @@ $('noteSug').addEventListener('pointerdown', function(e){
   var d = e.target.closest('[data-i]'); if (!d) return;
   e.preventDefault(); pickSug(Number(d.dataset.i));
 });
+/* 統計明細點一下 -> 到記帳頁修改, 存好或取消後回到統計 */
+var editFrom = '', statY = 0;
+function editFromStat(id){
+  var t = DB.tx.filter(function(x){ return x.ID===id; })[0]; if (!t) return;
+  if (DB.st.some(function(s){ return s.帳目ID===id && s.狀態!=='作廢'; })) return alert('這筆是應收收款自動記的, 請到「應收」那邊修改');
+  statY = window.scrollY; editFrom = 'stat';
+  document.querySelector('[data-tab="tx"]').click();
+  editTx(id);
+}
 function cancelEditTx(){
+  var back = editFrom; editFrom = '';
+  if (back) setTimeout(function(){ document.querySelector('[data-tab="stat"]').click(); window.scrollTo(0, statY); }, 0);
   editTxId = ''; $('txSave').textContent = '新增'; $('txCancel').classList.add('hide'); $('txRepeatRow').classList.remove('hide');
   $('txAmt').value = ''; $('txNote').value = ''; $('txDate').value = today();
 }
@@ -950,7 +964,7 @@ function renderStat(){
           g.items.slice().sort(function(a,b){ return (b.日期+b.建立時間).localeCompare(a.日期+a.建立時間); }).map(function(x){
             var nt = String(x.備註 || '').replace(/^\[固定\]\s*/, '');
             var info = [sDim==='cat' ? '' : (x.大類 + (x.小類 ? '/' + x.小類 : '')), nt, x.記帳人].filter(function(v){ return v; }).join(' · ');
-            return '<div class="it"><span class="l"><span class="muted">'+esc(String(x.日期).slice(5))+'</span> '+esc(info)+'</span><span class="r">'+money(x.金額)+'</span></div>';
+            return '<div class="it" onclick="editFromStat(&#39;'+x.ID+'&#39;)"><span class="l"><span class="muted">'+esc(String(x.日期).slice(5))+'</span> '+esc(info)+'</span><span class="r">'+money(x.金額)+'<span class="pen">'+IC.edit+'</span></span></div>';
           }).join('') + '</td></tr>';
       }
       return '<tr class="click'+(open?' open':'')+'" onclick="'+(clickable?'drillTo':'toggleDet')+'('+i+')"><td class="c" style="border-left-color:'+g.color+'"><b>'+(i+1)+'</b></td><td><b>'+esc(g.name)+'</b>'+tag+(clickable?'':'<span class="chev">&rsaquo;</span> <span class="muted">'+g.items.length+' 筆</span>')+subs+'</td>'+
