@@ -16,10 +16,10 @@
 <body>
 <div id="m">元統工作站載入中…</div>
 <script>
-/* 元統工作站外殼：畫面與資料都放在 Google（Apps Script），這頁只負責在公司自己的網址打開它。
-   放在自己網址的好處：iPhone 不會清掉登入狀態與還沒上傳的紀錄。 */
+/* 元統工作站外殼(2026-12-31 起正式網址與 /beta/ 都連新系統 Supabase)。
+   登入狀態與還沒上傳的紀錄沿用原本的 yt_ 名稱,員工不用重新登入,切換前沒送出的紀錄會送到新系統。 */
 (function(){
-var API='https://script.google.com/macros/s/AKfycbyYZXcfEA67xB9xsCZmxkZwts41IbGgF_UrY15TeTn9Wl60Cmicu0dJrAeKemrbSemr/exec';
+var API='https://cholrvpampzigevlhqsu.supabase.co/functions/v1/api';
 var KEY='yt_shell_html';
 
 // 取代 google.script.run：改用網路呼叫同一個後台
@@ -32,13 +32,18 @@ function shim(API){
       if(k==='withUserObject') return function(){ return mk(ok,fail); };
       return function(){
         var args=Array.prototype.slice.call(arguments);
-        fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn:k,args:args}),redirect:'follow'})
+        // 最多等 45 秒(照片越大等越久,每 100KB 多 10 秒):網路卡住時要放手,不然後面排隊的紀錄會一直卡在手機裡
+        var body=JSON.stringify({fn:k,args:args}), slow=false, ac=window.AbortController?new AbortController():null, tm=setTimeout(function(){ slow=true; if(ac) ac.abort(); },45000+body.length/10);
+        fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:body,redirect:'follow',signal:ac?ac.signal:undefined})
           .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
           .then(function(o){
+            clearTimeout(tm);
             if(o&&o.ok){ setTimeout(function(){ ok&&ok(o.r); },0); return; }
             var e=new Error((o&&o.e)||'伺服器錯誤'); e.__srv=1; throw e;
           })
-          .catch(function(e){ var x=e&&e.__srv?e:new Error('網路連線失敗，請稍後再試'); setTimeout(function(){ fail&&fail(x); },0); });
+          .catch(function(e){ clearTimeout(tm);
+            // 請假、簽核這類動作逾時:可能其實已經送到,先確認再重送,避免重複
+            var x=e&&e.__srv?e:new Error(slow&&k==='act'?'網路太慢，沒有收到回覆。請重新整理，確認有沒有送出再重送':'網路連線失敗，請稍後再試'); setTimeout(function(){ fail&&fail(x); },0); });
       };
     }});
   }
@@ -62,6 +67,7 @@ function fresh(){
     if(!r.ok) throw new Error('http'); return r.text();
   }).then(function(t){
     if(t.indexOf('元統工作站')<0||t.indexOf('<script')<0) throw new Error('bad');
+    t=t.replace(/(['"])ys_/g,'$1yt_');   // 測試期間的暫存名稱一律改回正式名稱
     try{ localStorage.setItem(KEY,t); }catch(e){}
     return t;
   });
@@ -71,15 +77,15 @@ function fail(){
   document.getElementById('m').innerHTML='連不上網路，請確認手機有網路後再試<br><button onclick="location.reload()">重新整理</button>';
 }
 
-// 一定要等這頁讀完才換畫面：讀到一半就換，畫面會疊在外殼裡面（變窄、上面殘留「載入中」）
 function later(fn){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(fn,0); });
   else setTimeout(fn,0);
 }
 
 var cached=null; try{ cached=localStorage.getItem(KEY); }catch(e){}
+// 手機上存的還是舊系統的畫面(版號小於 200):丟掉重抓,登入與未上傳紀錄不動
+if(cached){ var mv=cached.match(/const APP_VER=(\d+)/); if(!mv||+mv[1]<200){ cached=null; try{ localStorage.removeItem(KEY); localStorage.removeItem('yt_boot'); }catch(e){} } }
 if(cached){
-  // 先用手機上存的畫面立刻打開，背景再抓新版（下次打開或按「更新」就會是新版）
   fresh().catch(function(){});
   later(function(){ boot(cached); });
 }else{

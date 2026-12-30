@@ -14,12 +14,13 @@
 <style>body{font-family:system-ui,-apple-system,"PingFang TC","Noto Sans TC",sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;color:#555;background:#f5f6f8}#m{text-align:center;padding:24px}button{margin-top:14px;padding:10px 22px;font-size:16px;border:0;border-radius:8px;background:#c8102e;color:#fff}</style>
 </head>
 <body>
-<div id="m">元統工作站（新系統測試）載入中…</div>
+<div id="m">元統工作站載入中…</div>
 <script>
-/* 元統工作站外殼（新系統測試版）：資料走新後台。登入與暫存資料跟正式版分開存，互不影響。 */
+/* 元統工作站外殼(2026-12-31 起正式網址與 /beta/ 都連新系統 Supabase)。
+   登入狀態與還沒上傳的紀錄沿用原本的 yt_ 名稱,員工不用重新登入,切換前沒送出的紀錄會送到新系統。 */
 (function(){
 var API='https://cholrvpampzigevlhqsu.supabase.co/functions/v1/api';
-var KEY='ys_shell_html';
+var KEY='yt_shell_html';
 
 // 取代 google.script.run：改用網路呼叫同一個後台
 function shim(API){
@@ -66,6 +67,7 @@ function fresh(){
     if(!r.ok) throw new Error('http'); return r.text();
   }).then(function(t){
     if(t.indexOf('元統工作站')<0||t.indexOf('<script')<0) throw new Error('bad');
+    t=t.replace(/(['"])ys_/g,'$1yt_');   // 測試期間的暫存名稱一律改回正式名稱
     try{ localStorage.setItem(KEY,t); }catch(e){}
     return t;
   });
@@ -81,6 +83,8 @@ function later(fn){
 }
 
 var cached=null; try{ cached=localStorage.getItem(KEY); }catch(e){}
+// 手機上存的還是舊系統的畫面(版號小於 200):丟掉重抓,登入與未上傳紀錄不動
+if(cached){ var mv=cached.match(/const APP_VER=(\d+)/); if(!mv||+mv[1]<200){ cached=null; try{ localStorage.removeItem(KEY); localStorage.removeItem('yt_boot'); }catch(e){} } }
 if(cached){
   fresh().catch(function(){});
   later(function(){ boot(cached); });
