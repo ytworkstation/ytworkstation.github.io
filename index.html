@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="元統工作站">
 <meta name="theme-color" content="#ffffff">
-<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">
-<link rel="icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">
+<link rel="apple-touch-icon" href="/icons/yt2-180.png">
+<link rel="icon" href="/icons/yt2-192.png">
 <link rel="manifest" href="manifest.json">
 <title>元統工作站</title>
 <meta name="description" content="打卡、拜訪、送貨、請假">
@@ -61,8 +61,8 @@ function boot(h){
   var inj='<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'+
     '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'+
     '<meta name="apple-mobile-web-app-title" content="元統工作站"><meta name="theme-color" content="#ffffff">'+
-    '<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">'+
-    '<link rel="icon" href="https://lh3.googleusercontent.com/d/1C0PyWSpGRV7yUjaAFCtGpcoKc6Taes8L">'+
+    '<link rel="apple-touch-icon" href="/icons/yt2-180.png">'+
+    '<link rel="icon" href="/icons/yt2-192.png">'+
     '<link rel="manifest" href="manifest.json"><title>元統工作站</title>'+
     '<script>('+shim.toString()+')('+JSON.stringify(API)+');<\/script>';
   h=/<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,function(m){ return m+inj; }):inj+h;
