@@ -89,6 +89,8 @@ function later(fn){
   else setTimeout(fn,0);
 }
 
+// 沒網路時顯示「目前沒有網路」(sw.js),不讓瀏覽器拿舊畫面出來;裝不起來也不影響使用
+try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){}); }catch(e){}
 var cached=null; try{ cached=localStorage.getItem(KEY); }catch(e){}
 // 手機上存的還是舊系統的畫面(版號小於 200):丟掉重抓,登入與未上傳紀錄不動
 if(cached){ var mv=cached.match(/const APP_VER=(\d+)/); if(!mv||+mv[1]<200){ cached=null; try{ localStorage.removeItem(KEY); localStorage.removeItem('yt_boot'); }catch(e){} } }
